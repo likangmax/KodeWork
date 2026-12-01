@@ -36,6 +36,7 @@ jobs:
       # The classifier decides whether a dependency inspector that could not run
       # means "crate absent"; that has to stay a tested property, not a heuristic.
       - run: node --test scripts/check-shipped-graph.test.mjs
+      - run: node --experimental-strip-types --test scripts/benchmark-virtualization.test.mjs
       - run: npm run build
 
   windows-rust:

@@ -50,6 +50,12 @@ Use the same build profile, VM, power mode, CPU/memory resources, host route and
 | Session recovery | A-B-A switching, two overlapping same-host connection requests, rejected connect, sleep/resume, no stale panes or orphaned transport |
 | Installer migration | Exact previous and candidate artifacts; upgrade, launch and uninstall without losing expected local configuration |
 
+### Reproducible virtual-window microbenchmark
+
+Run on Node 24 with `npm run benchmark:virtualization`. It checks every deterministic scroll position for 1,000, 10,000, 100,000 and 1,000,000 synthetic entries, then records 15 timing samples of 20,000 calculations per fixture. The JSON report under `test-results/benchmarks/virtualization.json` includes the exact commit, runner environment, workload, raw timings, p50/p95 and maximum rendered window. CI also checks its measurement helpers and uploads evidence on relevant changes.
+
+Timing is informational on hosted runners: use identical hardware and repeated baseline/candidate runs before making a speed claim. A bounded computed window does not prove actual GUI frame latency, startup time, memory use, or remote transfer performance.
+
 Report baseline and candidate measurements side by side. Do not claim a speedup without measured evidence. Investigate regressions instead of increasing timeouts or skipping tests to hide them.
 
 ## 3. Additional native platforms
