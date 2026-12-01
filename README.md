@@ -88,7 +88,7 @@ The [English user guide](docs/USER-GUIDE.md) and [中文使用指南](docs/USER-
 | Portable core | Selected Rust crates are continuously checked on Windows, Linux, and macOS; this is not a native desktop-release claim |
 | SSH identity | Unknown host keys require an explicit trust decision; changed known keys are hard failures |
 | Credentials | Password/passphrase/auth-key material is kept behind native secret-handling boundaries rather than ordinary renderer/SQLite/log state |
-| CI | Frontend lint/tests/build, locked Windows Rust checks/tests, dependency/RustSec/secret policy, and portable Linux/macOS core checks |
+| CI | Frontend lint/tests/build, locked Windows Rust checks/tests, dependency/RustSec/secret policy, release-profile desktop build, real OpenSSH integration, and portable Linux/macOS core checks |
 | Release | Stable publication validates release lineage/version consistency and fails closed when required updater/Authenticode signing material is unavailable |
 | Project maturity | Active `0.x` project; verified gaps remain documented instead of being presented as shipped capability |
 
@@ -158,6 +158,7 @@ See [Architecture](docs/ARCHITECTURE.md) and the numbered [ADRs](docs/adr/).
 Key technical and maintenance references:
 
 - [Project status](docs/STATUS.md) — what is available, verified, released, and still limited;
+- [Verification report](docs/VERIFICATION.md) — recorded test evidence and remaining gaps;
 - [Architecture](docs/ARCHITECTURE.md) — trust boundaries, data flow, state ownership, and performance rules;
 - [Security policy](SECURITY.md) — supported versions, private reporting, and runtime security invariants;
 - [Windows test matrix](docs/TEST-MATRIX-WINDOWS.md) — automated vs. native acceptance evidence;
