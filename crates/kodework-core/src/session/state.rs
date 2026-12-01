@@ -171,7 +171,9 @@ mod tests {
                 .map(|_| {
                     scope.spawn(|| {
                         start.wait();
-                        (0..100).map(|_| controller.reserve_generation()).collect::<Vec<_>>()
+                        (0..100)
+                            .map(|_| controller.reserve_generation())
+                            .collect::<Vec<_>>()
                     })
                 })
                 .collect();

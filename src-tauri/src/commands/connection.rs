@@ -3,7 +3,8 @@
 use crate::{AppError, AppState};
 use kodework_core::session::{ConnectError, ConnectErrorKind};
 use kodework_domain::{
-    validate_host, AuthenticationMode, ConnectionState, Host, HostId, TailscaleConfig, TailscaleMode,
+    validate_host, AuthenticationMode, ConnectionState, Host, HostId, TailscaleConfig,
+    TailscaleMode,
 };
 use kodework_secrets::SecretStore;
 use kodework_ssh::connection::AuthMethod;

@@ -174,7 +174,6 @@ impl From<kodework_ssh::SshError> for ConnectError {
     }
 }
 
-
 /// Manages one SSH session per host.
 #[derive(Clone)]
 pub struct SessionManager {

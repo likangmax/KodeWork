@@ -83,8 +83,11 @@ pub use tunnels::TunnelRepository;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kodework_domain::{Action, ActionId, HostId, Project, ProjectId, Run, RunId, RunStatus, Session, SessionId, SessionState, Snippet, SnippetId, Transfer, TransferId, TransferStatus, Tunnel, TunnelId};
     use crate::{now_millis, Database};
+    use kodework_domain::{
+        Action, ActionId, HostId, Project, ProjectId, Run, RunId, RunStatus, Session, SessionId,
+        SessionState, Snippet, SnippetId, Transfer, TransferId, TransferStatus, Tunnel, TunnelId,
+    };
     use kodework_domain::{
         ActionMode, ConfirmationPolicy, DangerLevel, RuntimeKind, TransferDirection,
     };

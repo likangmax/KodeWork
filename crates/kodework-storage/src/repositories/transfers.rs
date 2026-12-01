@@ -1,4 +1,4 @@
-use super::{SqlU64, json_from, optional_u64_column, u64_column};
+use super::{json_from, optional_u64_column, u64_column, SqlU64};
 use crate::StorageError;
 use kodework_domain::{HostId, Transfer, TransferId, TransferStatus};
 use rusqlite::{params, Connection};
