@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:docs
+      - run: node --test scripts/check-doc-links.test.mjs
       - run: npm run check:versions
       - run: npm run test:frontend
       - run: node --test scripts/verify-updater-signature.test.mjs
