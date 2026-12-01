@@ -44,6 +44,7 @@ A version field in `main` or a successful compile is not a substitute for publis
 ## Engineering references
 
 - [Project status](STATUS.md) — what is implemented, usable, verified, released, and still limited.
+- [Verification report](VERIFICATION.md) — historical audit evidence, current verification boundaries, and remaining gaps.
 - [Release matrix](RELEASE-MATRIX.md) — packaging, signing, installation, and platform evidence requirements.
 - [Windows test matrix](TEST-MATRIX-WINDOWS.md) — automated/native evidence and explicit gaps.
 - [Architecture](ARCHITECTURE.md) — runtime boundaries, data planes, security invariants, and performance rules.
