@@ -92,7 +92,10 @@ fn status_and_exec_round_trip() {
         .as_array()
         .is_some_and(|items| items.iter().any(|item| item == "slurm_jobs")));
     let future = request(&addr, token, r#"{"protocol_version":99,"cmd":"status"}"#);
-    assert!(future.contains("unsupported protocol version"), "got: {future}");
+    assert!(
+        future.contains("unsupported protocol version"),
+        "got: {future}"
+    );
 
     let exec_command = if cfg!(windows) {
         "echo agent-ok"

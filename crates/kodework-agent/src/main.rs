@@ -261,7 +261,9 @@ async fn write_response<W: tokio::io::AsyncWrite + Unpin>(
     payload.push('\n');
     tokio::time::timeout(PROTOCOL_WRITE_TIMEOUT, writer.write_all(payload.as_bytes()))
         .await
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "protocol write timed out"))?
+        .map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::TimedOut, "protocol write timed out")
+        })?
 }
 
 async fn dispatch(request_line: &str) -> Response {
@@ -399,7 +401,9 @@ async fn run_process(mut command_builder: tokio::process::Command, timeout: Dura
     response
 }
 
-async fn capture<R: tokio::io::AsyncRead + Unpin>(mut reader: R) -> std::io::Result<(String, bool)> {
+async fn capture<R: tokio::io::AsyncRead + Unpin>(
+    mut reader: R,
+) -> std::io::Result<(String, bool)> {
     use tokio::io::AsyncReadExt;
     let mut buffer = Vec::new();
     let mut temp = [0u8; 8192];
@@ -478,7 +482,10 @@ mod tests {
         let response = dispatch(r#"{"protocol_version":99,"cmd":"exec","command":"never"}"#).await;
         assert!(!response.ok);
         assert_eq!(response.protocol_version, Some(1));
-        assert_eq!(response.error.as_deref(), Some("unsupported protocol version"));
+        assert_eq!(
+            response.error.as_deref(),
+            Some("unsupported protocol version")
+        );
     }
 
     #[test]
