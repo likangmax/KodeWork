@@ -88,7 +88,7 @@ KodeWork 不是云端控制平面，不替代 SSH 的主机身份认证，也不
 | 可移植核心 | 部分 Rust crate 持续在 Windows、Linux、macOS 检查；这不等于原生桌面版已经发布 |
 | SSH 身份 | 未知 Host Key 必须显式确认；已知 Host Key 变化时直接失败 |
 | 凭据 | 密码、口令、Auth Key 等保留在原生安全处理边界内，不作为普通前端/SQLite/日志状态 |
-| CI | 前端 lint/test/build、Windows Rust locked 检查与全量测试、依赖/RustSec/secret policy、Linux/macOS portable core |
+| CI | 前端 lint/test/build、Windows Rust locked 检查与全量测试、依赖/RustSec/secret policy、release profile 桌面构建、真实 OpenSSH 集成测试、Linux/macOS portable core |
 | 发布 | 稳定发布会校验 tag 与 main 的关系、版本一致性；缺少必要 updater/Authenticode 签名材料时 fail closed |
 | 项目成熟度 | 仍是持续开发的 `0.x` 项目；未验证项保持明确可见，不会包装成已发布能力 |
 
@@ -158,6 +158,7 @@ Rust 负责连接真相、认证边界、重连代数、传输状态和远程会
 核心技术与维护文档：
 
 - [项目状态](docs/STATUS.md) — 哪些能力可用、已验证、已发布，以及已知限制；
+- [验证报告](docs/VERIFICATION.md) — 已记录的测试证据与仍待验证的边界；
 - [架构说明](docs/ARCHITECTURE.md) — 信任边界、数据流、状态归属与性能规则；
 - [安全策略](SECURITY.md) — 支持版本、私下漏洞报告方式与运行时安全不变量；
 - [Windows 测试矩阵](docs/TEST-MATRIX-WINDOWS.md) — 自动化证据与真机验收证据的区别；
