@@ -18,9 +18,9 @@ use tauri::Manager;
 use thiserror::Error;
 
 mod commands;
-mod services;
 mod host_keys;
 mod secrets;
+mod services;
 
 pub struct AppState {
     pub(crate) database: Arc<Mutex<Database>>,
