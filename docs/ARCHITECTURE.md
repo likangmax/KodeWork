@@ -89,6 +89,7 @@ The architecture foundation keeps existing public Rust exports and Tauri command
 | Native settings | `src/settings/useWorkspaceSettings.ts` |
 | Status messages | `src/workspace/useStatusMessage.ts` |
 | Native IPC | `src-tauri/src/commands/` by domain |
+| Native connection coordination | `src-tauri/src/services/` (connect, credentials, reconnect supervisor) |
 | Session lifecycle | `crates/kodework-core/src/session.rs` and `session/state.rs` |
 | Terminal, execution, transfer, runtime, events | sibling modules under `session/` |
 | SQLite repositories | `crates/kodework-storage/src/repositories/` with shared codecs |
