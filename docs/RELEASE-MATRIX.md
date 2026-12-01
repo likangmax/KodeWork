@@ -38,6 +38,8 @@ A stable Windows release is expected to publish immutable assets for one Windows
 
 The repository also carries [third-party notices](THIRD-PARTY-NOTICES.md). Do not claim that a file is attached to every GitHub Release unless the release workflow actually publishes it as an asset.
 
+Use the [maintainer playbook](MAINTAINER-PLAYBOOK.md) to record the release candidate, installation evidence, expected signer and independently verified channel version.
+
 Tauri updater signatures and Windows Authenticode serve different trust purposes. A stable release path must not treat one as a substitute for the other.
 
 ### Signed-version updater protection

@@ -8,6 +8,8 @@ const root = process.cwd();
 const ignoredDirectories = new Set(['.git', 'node_modules', 'target', 'dist', 'references']);
 const markdownLinkPattern = /!?\[[^\]]*\]\(([^)]+)\)/g;
 const htmlLinkPattern = /\b(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+// Check reference definitions too, without interpreting Markdown footnotes as links.
+const referenceLinkPattern = /^ {0,3}\[(?!\^)[^\]\r\n]+\]:[ \t]*(<[^>\r\n]+>|[^\s]+)(?=[ \t\r]|$)/gm;
 
 function stripCode(markdown) {
   return markdown
@@ -100,6 +102,9 @@ for (const file of markdownFiles) {
   for (const match of markdown.matchAll(htmlLinkPattern)) {
     destinations.push(match[1].trim());
   }
+  for (const match of markdown.matchAll(referenceLinkPattern)) {
+    destinations.push(extractDestination(match[1]));
+  }
 
   for (const destination of destinations) {
     if (!destination || isExternal(destination)) continue;
@@ -108,11 +113,14 @@ for (const file of markdownFiles) {
     if (!target) continue;
 
     checkedLinks += 1;
-    if (!(await targetExists(target))) {
+    const relative = path.relative(root, target);
+    const outsideRoot = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+    if (outsideRoot || !(await targetExists(target))) {
       failures.push({
         source: path.relative(root, file),
         destination,
-        resolved: path.relative(root, target),
+        resolved: relative,
+        reason: outsideRoot ? 'outside repository' : 'missing target',
       });
     }
   }
@@ -121,7 +129,7 @@ for (const file of markdownFiles) {
 if (failures.length > 0) {
   console.error(`Found ${failures.length} broken local documentation link(s):`);
   for (const failure of failures) {
-    console.error(`- ${failure.source}: ${failure.destination} -> ${failure.resolved}`);
+    console.error(`- ${failure.source}: ${failure.destination} -> ${failure.resolved} (${failure.reason})`);
   }
   process.exit(1);
 }

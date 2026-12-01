@@ -34,8 +34,9 @@ inspection fails is worse than no guard, because it is trusted.
 
 ## 1. Automated gates
 
-CI (`.github/workflows/ci.yml`) runs six jobs; the `rust` context is an aggregate
-that requires Windows Rust, Dependency and secret policy, and Desktop build.
+The CI configuration now defines seven jobs (one uses a two-platform matrix); the
+`rust` context aggregates Windows Rust, dependency and secret policy, Desktop build,
+and Real SSH server. Historical test results below remain those of the October audit.
 
 | Job | What it proves |
 | --- | --- |
@@ -44,15 +45,17 @@ that requires Windows Rust, Dependency and secret policy, and Desktop build.
 | `desktop-build` | `tauri build --no-bundle` in the release profile — the Tauri CLI version preflight, codegen, frontend build and release link that no other context exercises |
 | `dependency-security` | production `npm audit`, `cargo audit` (RustSec), tracked-secret patterns, and the shipped-graph proof described in §4 |
 | `portable-rust` (Linux, macOS) | the core crates build and test off Windows |
-| `rust` | aggregate gate for the three jobs above |
+| `real-ssh` | real OpenSSH server integration (see §7a) |
+| `rust` | aggregate gate for Windows Rust, dependency/security, desktop build and real SSH |
 
-Local equivalent of the whole set, on a clean checkout:
+Local equivalents for the frontend and workspace checks, on a clean checkout (not a substitute for the desktop build, real SSH job, or install acceptance workflow):
 
 ```
 npm ci && npm run lint && npm run check:docs && npm run check:versions \
   && npm run check:shipped-graph && npm run test:frontend && npm run build
 node --test scripts/verify-updater-signature.test.mjs
 node --test scripts/check-tauri-versions.test.mjs
+node --test scripts/check-doc-links.test.mjs
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features

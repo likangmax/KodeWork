@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 310" role="img" aria-labelledby="title desc">
+  <title id="title">KodeWork</title>
+  <desc id="desc">Remote development workbench: a local terminal connects to persistent remote Linux sessions.</desc>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#17212D"/>
+      <stop offset="1" stop-color="#0D131C"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#92A5B8" stroke-opacity=".08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="308" rx="24" fill="url(#surface)" stroke="#344454" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="306" rx="23" fill="url(#grid)"/>
+  <g transform="translate(58 63)">
+    <rect width="86" height="86" rx="19" fill="#202E3B" stroke="#F28A74" stroke-width="3"/>
+    <path d="M19 28l19 15-19 15M46 59h19" stroke="#F6A18D" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="74" cy="12" r="9" fill="#75D7BC" stroke="#202E3B" stroke-width="4"/>
+  </g>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="58" y="208" fill="#F3F6FA" font-size="64" font-weight="700" letter-spacing="-2">KodeWork</text>
+    <text x="62" y="249" fill="#A7B8C9" font-size="25" font-weight="500">Remote development. Durable sessions.</text>
+  </g>
+  <g transform="translate(660 52)">
+    <rect x="0" y="35" width="181" height="148" rx="14" fill="#182431" stroke="#F28A74" stroke-width="2"/>
+    <path d="M0 65h181" stroke="#344454" stroke-width="2"/>
+    <g fill="#F28A74"><circle cx="18" cy="50" r="3"/><circle cx="29" cy="50" r="3"/><circle cx="40" cy="50" r="3"/></g>
+    <path d="M24 88l16 13-16 13M47 115h30" stroke="#F6A18D" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 137h115M24 151h85" stroke="#61778A" stroke-width="5" stroke-linecap="round"/>
+    <path d="M181 109h56q18 0 18-18V67h42M255 109v43q0 18 18 18h24" fill="none" stroke="#75D7BC" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="255" cy="109" r="7" fill="#75D7BC" stroke="#13202B" stroke-width="3"/>
+    <g fill="#202E3B" stroke="#52677A" stroke-width="2">
+      <rect x="297" y="36" width="165" height="61" rx="10"/>
+      <rect x="297" y="139" width="165" height="61" rx="10"/>
+    </g>
+    <g fill="#75D7BC"><circle cx="316" cy="66" r="5"/><circle cx="316" cy="169" r="5"/></g>
+    <g stroke="#A7B8C9" stroke-width="4" stroke-linecap="round">
+      <path d="M334 59h95M334 73h63M334 162h95M334 176h63"/>
+    </g>
+    <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" fill="#A7B8C9" text-anchor="middle">
+      <text x="90" y="229">Local workspace</text>
+      <text x="380" y="229">Remote Linux</text>
+    </g>
+  </g>
+</svg>

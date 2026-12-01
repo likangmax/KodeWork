@@ -14,7 +14,10 @@ export const useResumeRecovery = (enabled: boolean, recover: () => void) => {
     const schedule = () => {
       if (document.visibilityState === 'hidden') return
       if (timer !== null) window.clearTimeout(timer)
-      timer = window.setTimeout(() => onRecover(), 150)
+      timer = window.setTimeout(() => {
+        timer = null
+        if (document.visibilityState !== 'hidden') onRecover()
+      }, 150)
     }
     window.addEventListener('focus', schedule)
     window.addEventListener('online', schedule)

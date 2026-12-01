@@ -579,23 +579,19 @@ mod tests {
         manager: &super::LocalTerminalManager,
         id: u32,
         events: &mut tokio::sync::mpsc::Receiver<super::LocalTerminalEvent>,
-        readiness_command: &[u8],
-        readiness_sentinel: &str,
-    ) -> Result<Vec<u8>, String> {
-        use std::time::{Duration, Instant};
+        command: &[u8],
+        sentinel: &str,
+        timeout: std::time::Duration,
+        query_detector: &mut CursorPositionQueryDetector,
+    ) -> Result<(), String> {
+        use std::time::Instant;
 
-        // Busy hosted Windows runners can spend longer initializing PowerShell/PSReadLine.
-        // Keep the deadline bounded, and collect safe diagnostics on timeout.
         let started = Instant::now();
-        let startup_timeout = if std::env::var_os("CI").is_some() {
-            Duration::from_secs(30)
-        } else {
-            Duration::from_secs(15)
-        };
-        let deadline = started + startup_timeout;
-        let mut output = Vec::new();
+        let deadline = started + timeout;
+        let mut marker_tail = Vec::new();
+        let marker = sentinel.as_bytes();
+        let mut output_bytes = 0_usize;
         let mut data_events = 0_usize;
-        let mut query_detector = CursorPositionQueryDetector::default();
         let mut cursor_queries_answered = 0_usize;
         // Detect pathological query loops, but do not silently ignore a
         // legitimate second/third PSReadLine request on busy Windows runners.
@@ -605,26 +601,26 @@ mod tests {
         // not a reliable readiness protocol.  The command sits in the PTY
         // input buffer until the shell can consume it.
         manager
-            .write(id, readiness_command)
+            .write(id, command)
             .map_err(|error| error.to_string())?;
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err(format!(
-                    "local terminal readiness timed out after {:?}: {} data events, {} bytes, cursor-position queries answered={cursor_queries_answered}",
+                    "local terminal sentinel {sentinel} timed out after {:?}: {} data events, {} bytes, cursor-position queries answered={cursor_queries_answered}",
                     started.elapsed(),
                     data_events,
-                    output.len(),
+                    output_bytes,
                 ));
             }
             let event = tokio::time::timeout(remaining, events.recv())
                 .await
                 .map_err(|_| {
                     format!(
-                        "local terminal readiness timed out after {:?}: {} data events, {} bytes, cursor-position queries answered={cursor_queries_answered}",
+                        "local terminal sentinel {sentinel} timed out after {:?}: {} data events, {} bytes, cursor-position queries answered={cursor_queries_answered}",
                         started.elapsed(),
                         data_events,
-                        output.len(),
+                        output_bytes,
                     )
                 })?
                 .ok_or_else(|| "local terminal event stream closed before readiness".to_string())?;
@@ -647,15 +643,23 @@ mod tests {
                             .map_err(|error| error.to_string())?;
                     }
                     cursor_queries_answered += queries;
-                    output.extend(bytes);
-                    if String::from_utf8_lossy(&output).contains(readiness_sentinel) {
-                        return Ok(output);
+                    output_bytes += bytes.len();
+                    marker_tail.extend_from_slice(&bytes);
+                    if marker_tail
+                        .windows(marker.len())
+                        .any(|window| window == marker)
+                    {
+                        return Ok(());
                     }
+                    // Keep only the possible prefix of a split sentinel. No
+                    // unbounded output retention or raw shell output in logs.
+                    let keep = marker.len().saturating_sub(1);
+                    let discard = marker_tail.len().saturating_sub(keep);
+                    marker_tail.drain(..discard);
                 }
                 super::LocalTerminalEvent::Exited { code } => {
                     return Err(format!(
-                        "local terminal exited with {code:?} before readiness; output was {}",
-                        String::from_utf8_lossy(&output)
+                        "local terminal exited with {code:?} before sentinel {sentinel}; {data_events} data events, {output_bytes} bytes"
                     ));
                 }
                 super::LocalTerminalEvent::Error { message } => {
@@ -678,51 +682,39 @@ mod tests {
         let descriptor = manager
             .open_with_options(kind.clone(), None, 80, 24, true)
             .map_err(|error| error.to_string())?;
-        let mut events = manager
-            .subscribe(descriptor.id)
-            .map_err(|error| error.to_string())?;
-        // Always kill test-owned children, including on timeouts/failed assertions.
-        // Leaked PowerShell processes make unrelated subsequent CI tests less reliable.
+        // Always kill test-owned children, including on subscribe failure or timeout.
         let result = async {
-            let mut output = wait_for_terminal_sentinel(
+            let mut events = manager
+                .subscribe(descriptor.id)
+                .map_err(|error| error.to_string())?;
+            let startup_timeout = if std::env::var_os("CI").is_some() {
+                std::time::Duration::from_secs(30)
+            } else {
+                std::time::Duration::from_secs(15)
+            };
+            // Keep the VT query detector across both phases: PSReadLine can
+            // issue a query after startup or split it across data events.
+            let mut detector = CursorPositionQueryDetector::default();
+            wait_for_terminal_sentinel(
                 &manager,
                 descriptor.id,
                 &mut events,
                 readiness_command,
                 readiness_sentinel,
+                startup_timeout,
+                &mut detector,
             )
             .await?;
-            manager
-                .write(descriptor.id, command)
-                .map_err(|error| error.to_string())?;
-            let output = tokio::time::timeout(std::time::Duration::from_secs(15), async {
-                while let Some(event) = events.recv().await {
-                    match event {
-                        super::LocalTerminalEvent::Data { bytes } => {
-                            output.extend(bytes);
-                            if String::from_utf8_lossy(&output).contains(sentinel) {
-                                return Ok(output);
-                            }
-                        }
-                        super::LocalTerminalEvent::Exited { code } => {
-                            return Err(format!(
-                                "local terminal exited with {code:?}; output was {}",
-                                String::from_utf8_lossy(&output),
-                            ))
-                        }
-                        super::LocalTerminalEvent::Error { message } => {
-                            return Err(format!("local PTY read failed: {message}"));
-                        }
-                    }
-                }
-                Ok(output)
-            })
+            wait_for_terminal_sentinel(
+                &manager,
+                descriptor.id,
+                &mut events,
+                command,
+                sentinel,
+                std::time::Duration::from_secs(15),
+                &mut detector,
+            )
             .await
-            .map_err(|_| "local terminal should produce output before timeout".to_string())??;
-            if !String::from_utf8_lossy(&output).contains(sentinel) {
-                return Err("local terminal closed before the command sentinel".to_string());
-            }
-            Ok(())
         }
         .await;
         manager.shutdown();
@@ -775,9 +767,9 @@ mod tests {
         }
         assert_real_terminal_round_trip(
             super::LocalTerminalKind::CommandPrompt,
-            b"echo KODEWORK_READY_CMD_7A31\r",
+            b"echo KODEWORK_READY_CMD_7^A31\r",
             "KODEWORK_READY_CMD_7A31",
-            b"echo KODEWORK_CMD_PTY_SENTINEL\rexit\r",
+            b"echo KODEWORK_CMD_PTY_SENT^INEL\rexit\r",
             "KODEWORK_CMD_PTY_SENTINEL",
         )
         .await

@@ -80,7 +80,7 @@ describe('IPC compatibility contract', () => {
     const registered = [...shell.matchAll(/^\s+commands::(?:\w+::)*(\w+),$/gm)].map((match) => match[1])
     const implemented = readdirSync(commandDir)
       .filter((file) => file.endsWith('.rs'))
-      .flatMap((file) => [...readFileSync(join(commandDir, file), 'utf8').matchAll(/^#\[tauri::command\]\n(?:pub\(crate\) )?(?:async )?fn (\w+)/gm)].map((match) => match[1]))
+      .flatMap((file) => [...readFileSync(join(commandDir, file), 'utf8').matchAll(/^#\[tauri::command\]\r?\n(?:pub\(crate\) )?(?:async )?fn (\w+)/gm)].map((match) => match[1]))
     expect(new Set(registered).size).toBe(registered.length)
     expect(registered.sort()).toEqual(implemented.sort())
     expect(registered).toEqual(expect.arrayContaining(requiredCommands))

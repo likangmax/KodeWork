@@ -87,6 +87,25 @@ describe('HostDisconnectGate', () => {
     expect(gate.isConnecting('a')).toBe(false)
   })
 
+  it('waits for every dispatched connect even if the newest settles first', async () => {
+    const gate = new HostDisconnectGate()
+    let finishOlder!: () => void
+    let finishNewer!: () => void
+    const older = gate.trackConnect('a', new Promise<void>((resolve) => { finishOlder = resolve }))
+    const newer = gate.trackConnect('a', new Promise<void>((resolve) => { finishNewer = resolve }))
+    const events: string[] = []
+    const teardown = gate.enqueueAfterConnect('a', async () => { events.push('disconnect') })
+    finishNewer()
+    await newer
+    await gate.enqueueAfterConnect('b', async () => { events.push('disconnect-b') })
+    expect(gate.isConnecting('a')).toBe(true)
+    expect(events).toEqual(['disconnect-b'])
+    finishOlder()
+    await Promise.all([older, teardown])
+    expect(events).toEqual(['disconnect-b', 'disconnect'])
+    expect(gate.isConnecting('a')).toBe(false)
+  })
+
   it('does not let a failed connect block the teardown', async () => {
     const gate = new HostDisconnectGate()
     const events: string[] = []

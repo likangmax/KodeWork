@@ -16,7 +16,7 @@
  */
 export class HostDisconnectGate {
   private readonly pending = new Map<string, Promise<void>>()
-  private readonly connects = new Map<string, Promise<unknown>>()
+  private readonly connects = new Map<string, Set<Promise<unknown>>>()
 
   enqueue(hostId: string, operation: () => Promise<void>): Promise<void> {
     const earlier = this.pending.get(hostId) ?? Promise.resolve()
@@ -34,9 +34,12 @@ export class HostDisconnectGate {
    * the same promise, so callers can use it inline.
    */
   trackConnect<T>(hostId: string, connect: Promise<T>): Promise<T> {
-    this.connects.set(hostId, connect)
+    const tracked = this.connects.get(hostId) ?? new Set<Promise<unknown>>()
+    tracked.add(connect)
+    this.connects.set(hostId, tracked)
     const release = () => {
-      if (this.connects.get(hostId) === connect) this.connects.delete(hostId)
+      tracked.delete(connect)
+      if (tracked.size === 0 && this.connects.get(hostId) === tracked) this.connects.delete(hostId)
     }
     void connect.then(release, release)
     return connect
@@ -48,12 +51,11 @@ export class HostDisconnectGate {
    * only awaited, never propagated.
    */
   enqueueAfterConnect(hostId: string, operation: () => Promise<void>): Promise<void> {
-    const connect = this.connects.get(hostId)
-    if (!connect) return this.enqueue(hostId, operation)
-    return this.enqueue(hostId, () => connect.then(
-      () => operation(),
-      () => operation(),
-    ))
+    // Snapshot every connect already dispatched. A later connect can finish
+    // first; waiting only for the newest promise would leak the older transport.
+    const connects = [...(this.connects.get(hostId) ?? [])]
+    if (connects.length === 0) return this.enqueue(hostId, operation)
+    return this.enqueue(hostId, () => Promise.allSettled(connects).then(operation))
   }
 
   awaitPending(hostId: string): Promise<void> {

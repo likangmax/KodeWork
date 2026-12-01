@@ -16,6 +16,8 @@ The icon avoids text, fine lines, and complex textures so the silhouette remains
 - Tauri PNG assets: `32x32.png`, `64x64.png`, `128x128.png`, `128x128@2x.png`
 - Windows Store and additional platform sizes are generated from the source artwork.
 
+The repository home uses the same graphite/coral/mint palette in [its SVG banner](assets/readme/hero.svg). The banner is independent documentation artwork, not a replacement for native application icons.
+
 ## Regenerating platform icons
 
 From the repository root, regenerate the Tauri icon set from the committed source artwork:
