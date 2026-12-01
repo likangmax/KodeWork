@@ -251,7 +251,11 @@ impl server::Handler for FakeHandler {
         }
     }
 
-    async fn auth_publickey(&mut self, _user: &str, _key: &PublicKey) -> Result<Auth, Self::Error> {
+    async fn auth_publickey(
+        &mut self,
+        _user: &str,
+        _key: server::VerifiedPublicKey<'_>,
+    ) -> Result<Auth, Self::Error> {
         if self.options.accept_publickey {
             Ok(Auth::Accept)
         } else {
