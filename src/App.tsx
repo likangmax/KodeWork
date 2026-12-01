@@ -3,14 +3,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import type { Action, HerdrAgentInfo, Host, HostKeyRequest, KeyboardInteractiveRequest, Project, RemoteFileMeta, Run, RunOutcome, Snippet, TmuxSession, TunnelInfo, UpdateCheck } from './api'
+import type { Action, HerdrAgentInfo, Host, HostKeyRequest, KeyboardInteractiveRequest, Project, Run, RunOutcome, Snippet, TmuxSession, TunnelInfo, UpdateCheck } from './api'
 import {
   answerHostKey, answerKeyboardInteractive, asConnectError, connectHost, deleteHost, isDesktop,
   listHosts, pendingHostKeyRequests, pendingKeyboardInteractiveRequests, prepareHostNetwork, saveHost, saveHostPassword, saveTailscaleAuthKey, sessionState, subscribeSessionRuntime, disconnectHost, tailscaleRuntimeInfo,
   actionDelete, actionList, actionSave,
   closePane, herdrAgents, herdrAttach, herdrBridge, herdrBridgeStopById, herdrDetect, openPane,
   projectDelete, projectList, projectSave, runAction, runList, runReconcile, sendInput,
-  autostartStatus, checkForUpdates, installUpdate, sftpCancel, sftpDownload, sftpList, sftpPause, sftpResume, sftpUpload, setAutostart, subscribeSftp,
+  autostartStatus, checkForUpdates, installUpdate, sftpCancel, sftpPause, sftpResume, setAutostart,
   snippetDelete, snippetList, snippetSave,
   tmuxKill, tmuxList, tmuxNew,
   yaziAttach,
@@ -31,7 +31,8 @@ import { useTheme } from './settings/useTheme'
 import { useLanguage } from './settings/useLanguage'
 import { LanguagePrompt } from './settings/LanguagePrompt'
 import { translate } from './i18n'
-import { isErrorMessage } from './message'
+import { useStatusMessage } from './workspace/useStatusMessage'
+import { useFilesWorkspace } from './files/useFilesWorkspace'
 import { WorkspaceHeader } from './workspace/WorkspaceHeader'
 
 const inputEncoder = new TextEncoder()
@@ -73,21 +74,7 @@ export default function App() {
   const [hostScope] = useState(() => new HostResponseScope())
   const [disconnectGate] = useState(() => new HostDisconnectGate())
   const [draft, setDraft] = useState<Host | null>(null)
-  const [message, setMessageState] = useState('')
-  const [messageIsError, setMessageIsError] = useState(false)
-  const messageTimer = useRef<number | null>(null)
-  // Enhanced message: errors are highlighted and any message expires so a
-  // later poll/success cannot permanently overwrite an important error.
-  const setMessage = useCallback((text: string) => {
-    const isError = isErrorMessage(text)
-    setMessageState(text)
-    setMessageIsError(isError)
-    if (messageTimer.current !== null) window.clearTimeout(messageTimer.current)
-    messageTimer.current = window.setTimeout(() => {
-      setMessageState((current) => (current === text ? '' : current))
-      setMessageIsError(false)
-    }, isError ? 30000 : 10000)
-  }, [])
+  const { message, messageIsError, setMessage } = useStatusMessage()
   const [phase, setPhase] = useState<ConnectPhase>('idle')
   // Empty initial value: language is resolved below; render sites fall
   // back to the translated "disconnected" label until the first refresh.
@@ -130,11 +117,12 @@ export default function App() {
   const [runtimeOpen, setRuntimeOpen] = useState(false)
   const [tailscaleComponents, setTailscaleComponents] = useState<{ cli_available: boolean; daemon_available: boolean; bundled: boolean; bundled_version: string } | null>(null)
   const [terminalFocusMode, setTerminalFocusMode] = useState(false)
-  const [filesPath, setFilesPath] = useState('/')
-  const [files, setFiles] = useState<RemoteFileMeta[]>([])
-  const [filesLoading, setFilesLoading] = useState(false)
-  const [selectedRemote, setSelectedRemote] = useState<string | null>(null)
-  const [transfers, setTransfers] = useState<Record<string, { status: string; transferred: number; total: number | null; speed: number; message?: string }>>({})
+  const selected = hosts.find((h) => h.id === selectedId) ?? null
+  const {
+    filesPath, setFilesPath, files, setFiles, filesLoading, setFilesLoading,
+    selectedRemote, setSelectedRemote, transfers, setTransfers, filesSeq,
+    refreshFiles, onOpenRemote, onUploadClick, onDownloadClick, pinCurrentFolder, formatSize,
+  } = useFilesWorkspace({ selected, selectedId, phase, activeTab, hostScope, setHosts, setMessage, t })
   const [tunnels, setTunnels] = useState<TunnelInfo[]>([])
   const [tunnelPanelOpen, setTunnelPanelOpen] = useState(false)
   const [tunnelLocal, setTunnelLocal] = useState('')
@@ -159,7 +147,6 @@ export default function App() {
   const herdrMissingPolls = useRef(0)
   const connectSeq = useRef(0)
   const lastHostRef = useRef<Host | null>(null)
-  const filesSeq = useRef(0)
   const selectedIdRef = useRef<string | null>(null)
   const pollRef = useRef<number | null>(null)
   const phaseRef = useRef<ConnectPhase>(phase)
@@ -182,15 +169,13 @@ export default function App() {
     }
     selectedIdRef.current = id
     setSelectedId(id)
-  }, [hostScope])
+  }, [hostScope, filesSeq])
 
   useEffect(() => () => {
-    if (messageTimer.current !== null) window.clearTimeout(messageTimer.current)
     recognitionRef.current?.abort?.()
     recognitionRef.current = null
   }, [])
 
-  const selected = hosts.find((h) => h.id === selectedId) ?? null
   const address = selected ? firstAddress(selected) : undefined
   selectedIdRef.current = selectedId
 
@@ -223,7 +208,7 @@ export default function App() {
     }
     void load()
     return () => { active = false }
-  }, [setMessage, chooseHostId])
+  }, [setMessage, chooseHostId, setFilesPath])
 
   // Warm the selected embedded Tailscale path once per host selection.  The
   // previous implementation also warmed the first host during initial load
@@ -1009,150 +994,6 @@ export default function App() {
     }
   }
 
-  // ---- file panel ----
-  const refreshFiles = useCallback(async () => {
-    if (!selectedId || !isDesktop()) return
-    const isCurrent = hostScope.accepts(selectedId)
-    // Sequence guard: a slow response for an older path must not
-    // overwrite the listing the user is currently looking at.
-    const seq = ++filesSeq.current
-    setFilesLoading(true)
-    try {
-      let listing = await sftpList(selectedId, filesPath)
-      // Some SSH servers finish SFTP subsystem negotiation just after the
-      // first successful request and can transiently return an empty root.
-      // A Linux root directory cannot be genuinely empty in a usable host,
-      // so retry that one ambiguous result before telling the user it is.
-      if (filesPath === '/' && listing.length === 0 && seq === filesSeq.current && isCurrent()) {
-        await new Promise((resolve) => window.setTimeout(resolve, 350))
-        listing = await sftpList(selectedId, filesPath)
-      }
-      if (seq === filesSeq.current && isCurrent()) setFiles(listing)
-    } catch (error) {
-      if (seq === filesSeq.current && isCurrent()) {
-        setFiles([])
-        setMessage(t('fileListFailed', String(error)))
-      }
-    } finally {
-      if (seq === filesSeq.current && isCurrent()) setFilesLoading(false)
-    }
-  }, [selectedId, filesPath, setMessage, t, hostScope])
-
-  // Directory navigation refreshes the list without recreating the per-host
-  // native transfer subscription on every path change.
-  const refreshFilesRef = useRef(refreshFiles)
-  refreshFilesRef.current = refreshFiles
-  useEffect(() => {
-    if (activeTab !== 'files' || phase !== 'ready' || !selectedId) return
-    void refreshFiles()
-  }, [activeTab, phase, selectedId, refreshFiles])
-
-  useEffect(() => {
-    if (activeTab !== 'files' || phase !== 'ready' || !selectedId) return
-    const isCurrent = hostScope.accepts(selectedId)
-    // Subscribe per host: switching hosts must tear down the old
-    // subscription, otherwise stale transfer events from the previous
-    // host keep updating this panel and the new host gets no events.
-    return subscribeSftp(selectedId, (event) => {
-      if (!isCurrent()) return
-      if ('State' in event) {
-        const { id, status } = event.State
-        setTransfers((map) => ({ ...map, [id]: { ...(map[id] ?? { transferred: 0, total: null, speed: 0 }), status } }))
-        // An upload that just finished changed the remote listing.
-        if (status === 'Completed') {
-          void refreshFilesRef.current()
-        }
-        // Terminal transfer entries auto-dismiss after a grace period so
-        // long-lived sessions do not accumulate stale rows.
-        if (['Completed', 'Failed', 'Cancelled'].includes(status)) {
-          window.setTimeout(() => {
-            if (!isCurrent()) return
-            setTransfers((map) => {
-              const next = { ...map }
-              if (next[id] && ['Completed', 'Failed', 'Cancelled'].includes(next[id].status)) delete next[id]
-              return next
-            })
-          }, 15000)
-        }
-      } else if ('Progress' in event) {
-        const { id, progress } = event.Progress
-        setTransfers((map) => ({ ...map, [id]: { ...(map[id] ?? { status: 'Transferring' }), transferred: progress.transferred, total: progress.total, speed: progress.speed_bps } }))
-      } else if ('Failed' in event) {
-        const { id, message } = event.Failed
-        setTransfers((map) => ({ ...map, [id]: { ...(map[id] ?? { transferred: 0, total: null, speed: 0 }), status: 'Failed', message } }))
-      }
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, phase, selectedId, hostScope])
-
-  const onOpenRemote = (entry: RemoteFileMeta) => {
-    if (entry.is_dir) {
-      const base = filesPath === '/' ? '' : filesPath
-      setFilesPath(base + '/' + entry.name)
-      setSelectedRemote(null)
-    } else {
-      setSelectedRemote(filesPath === '/' ? '/' + entry.name : filesPath + '/' + entry.name)
-    }
-  }
-
-  const onUploadClick = async () => {
-    if (!selected) return
-    const hostId = selected.id
-    const remoteDirectory = filesPath
-    const isCurrent = hostScope.accepts(hostId)
-    const { open } = await import('@tauri-apps/plugin-dialog')
-    const picked = await open({ multiple: true, directory: false })
-    if (!isCurrent()) return
-    const paths = Array.isArray(picked) ? picked : (picked ? [picked] : [])
-    for (const localPath of paths) {
-      if (!isCurrent()) return
-      const name = localPath.split(/[\\/]/).pop() ?? 'file'
-      const remote = remoteDirectory === '/' ? '/' + name : remoteDirectory + '/' + name
-      try {
-        await sftpUpload(hostId, localPath, remote)
-      } catch (error) {
-        if (isCurrent()) setMessage(t('uploadFailed', String(error)))
-      }
-    }
-  }
-
-  const pinCurrentFolder = async () => {
-    if (!selected) return
-    const updated = { ...selected, default_remote_path: filesPath }
-    if (isDesktop()) {
-      try {
-        await saveHost(updated)
-      } catch (error) {
-        setMessage(t('pinFailed', String(error)))
-        return
-      }
-    }
-    setHosts((items) => items.map((host) => host.id === updated.id ? updated : host))
-    setMessage(t('pinnedDefaultDir', filesPath, selected.label))
-  }
-
-  const onDownloadClick = async () => {
-    if (!selected || !selectedRemote) return
-    const hostId = selected.id
-    const remotePath = selectedRemote
-    const isCurrent = hostScope.accepts(hostId)
-    const { save } = await import('@tauri-apps/plugin-dialog')
-    const name = remotePath.split('/').pop() ?? 'download'
-    const target = await save({ defaultPath: name })
-    if (!target || !isCurrent()) return
-    try {
-      await sftpDownload(hostId, remotePath, target)
-    } catch (error) {
-      if (isCurrent()) setMessage(t('downloadFailed', String(error)))
-    }
-  }
-
-  const formatSize = (bytes: number): string => {
-    if (bytes < 1024) return bytes + ' B'
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KiB'
-    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MiB'
-    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GiB'
-  }
 
   // ---- tunnels & preview ----
   useEffect(() => {
