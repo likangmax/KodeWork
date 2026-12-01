@@ -178,6 +178,8 @@ Mark non-applicable checks explicitly instead of silently skipping them.
 
 ## 8. Keep remote work alive
 
+For AI coding sessions, research clusters and scheduler-aware recovery, see [remote development workflows](REMOTE-WORKFLOWS.md).
+
 For work that must continue while Windows sleeps, the network disconnects, or KodeWork exits, run it inside Herdr or tmux on the Linux host. A tray icon, autostart, or a reconnect loop is not a durability guarantee for a local Windows process.
 
 Typical tmux fallback:

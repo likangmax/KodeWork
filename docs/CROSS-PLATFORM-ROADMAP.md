@@ -23,6 +23,8 @@ A platform is not considered supported because the Rust graph compiles or becaus
 7. **Release trust** — signing, notarization, checksums, updater metadata, and other trust layers required for the chosen distribution path are configured and verified separately.
 8. **Documentation** — the user guide, troubleshooting guidance, status page, and release matrix describe the platform without relying on Windows-only instructions or unverified claims.
 
+Use the [maintainer playbook](MAINTAINER-PLAYBOOK.md) to record reproducible native acceptance and performance evidence for each candidate.
+
 Until those gates are satisfied, documentation should say `portable core checked`, `under development`, or `not released` rather than `supported` or `production-ready`.
 
 ## macOS path

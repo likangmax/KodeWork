@@ -106,3 +106,7 @@ Known gaps remain visible as `not tested`, `not available`, or `not released` un
 - trust, signing, and CI boundaries are not weakened for release convenience.
 
 To propose a change, use the [feature request form](https://github.com/likangmax/KodeWork/issues/new/choose) or [GitHub Discussions](https://github.com/likangmax/KodeWork/discussions). For help, see [`SUPPORT.md`](SUPPORT.md). For vulnerabilities, follow [`SECURITY.md`](SECURITY.md) instead of opening a public issue.
+
+## Research and AI development workflows
+
+Prioritize reliable remote agent and research-server sessions over adding unrelated features: verify session reattach, scheduler-aware recovery, durable project directories and checksummed transfers without treating a shell as a cluster scheduler. See [remote workflows](docs/REMOTE-WORKFLOWS.md) and [维护与科研工作流](docs/REMOTE-WORKFLOWS.zh-CN.md). Measure startup, transfer and recovery against a fixed baseline using the [maintainer playbook](docs/MAINTAINER-PLAYBOOK.md). This is a direction, not a claim of newly shipped agent or HPC integration.

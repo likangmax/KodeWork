@@ -2,6 +2,12 @@
 
 ## 0.2.4 — Unreleased — Reliability, security, accessibility, and maintenance
 
+- Wait for every dispatched connection to the same workstation before teardown; protect against stale credential-save/disconnect responses and suppress hidden-page resume probes.
+- Include the partially visible bottom row in virtualized file lists and check bounded rendering for large directories.
+- Exercise cursor-position handshakes in both ConPTY test phases with bounded output retention and safe diagnostics.
+- Harden loopback update-channel rehearsal against malformed paths and outside filesystem links; reject disagreeing manifest aliases during verification.
+- Strengthen documentation link validation and add regression tests; refresh the bilingual project home, research/AI workflow guidance and maintainer playbook. These are source changes, not a new installer release.
+
 - Chinese timeout warnings now receive the same error highlighting and 30-second display duration as English timeout messages.
 - Hardened Run lifecycle/reconciliation so transport or launcher success is never misreported as remote command success; unresolved outcomes remain explicit and reconcilable.
 - Strengthened SSH host-key trust ownership across direct, Tailscale, public-fallback, and jump-host paths, with fail-closed trust-store reads and native reconnect state propagation.
