@@ -76,6 +76,27 @@ UI -> Tauri shell -> core -> domain
 
 The core and domain crates are Tauri-independent so the same connection and transfer logic can be reused by a future macOS/Linux shell or a background agent.
 
+## Module ownership
+
+The architecture foundation keeps existing public Rust exports and Tauri command names stable while separating implementation domains. New changes should follow the existing module boundaries rather than extend the application entry point.
+
+| Concern | Implementation boundary |
+| --- | --- |
+| Renderer API | `src/api/` (compatibility facade at `src/api.ts`) |
+| Channel lifecycle | `src/api/channel.ts` |
+| Files and transfers | `src/files/useFilesWorkspace.ts` |
+| Projects, Actions and Runs | `src/workspace/useWorkspaceTasks.ts` |
+| Native settings | `src/settings/useWorkspaceSettings.ts` |
+| Status messages | `src/workspace/useStatusMessage.ts` |
+| Native IPC | `src-tauri/src/commands/` by domain |
+| Session lifecycle | `crates/kodework-core/src/session.rs` and `session/state.rs` |
+| Terminal, execution, transfer, runtime, events | sibling modules under `session/` |
+| SQLite repositories | `crates/kodework-storage/src/repositories/` with shared codecs |
+
+Connection state and transport generation are synchronized together. A generation-checked transition validates the generation and writes the state under the same lock, preventing check/write races. No network or filesystem work is performed under that state lock. Renderer callbacks still need the separate host-selection revision guard for A–B–A changes.
+
+The IPC compatibility test checks that original command names remain registered and that literal renderer invocations map to a native command. It does not prove DTO serialization parity; generated bindings and structured errors remain a later migration. Existing security, install and release gates remain unchanged.
+
 ## Data planes
 
 ### Control plane

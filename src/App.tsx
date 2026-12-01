@@ -3,14 +3,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import type { Action, HerdrAgentInfo, Host, HostKeyRequest, KeyboardInteractiveRequest, Project, Run, RunOutcome, Snippet, TmuxSession, TunnelInfo, UpdateCheck } from './api'
+import type { Action, HerdrAgentInfo, Host, HostKeyRequest, KeyboardInteractiveRequest, Snippet, TmuxSession, TunnelInfo } from './api'
 import {
   answerHostKey, answerKeyboardInteractive, asConnectError, connectHost, deleteHost, isDesktop,
   listHosts, pendingHostKeyRequests, pendingKeyboardInteractiveRequests, prepareHostNetwork, saveHost, saveHostPassword, saveTailscaleAuthKey, sessionState, subscribeSessionRuntime, disconnectHost, tailscaleRuntimeInfo,
-  actionDelete, actionList, actionSave,
   closePane, herdrAgents, herdrAttach, herdrBridge, herdrBridgeStopById, herdrDetect, openPane,
-  projectDelete, projectList, projectSave, runAction, runList, runReconcile, sendInput,
-  autostartStatus, checkForUpdates, installUpdate, sftpCancel, sftpPause, sftpResume, setAutostart,
+  sendInput,
+  sftpCancel, sftpPause, sftpResume,
   snippetDelete, snippetList, snippetSave,
   tmuxKill, tmuxList, tmuxNew,
   yaziAttach,
@@ -33,6 +32,8 @@ import { LanguagePrompt } from './settings/LanguagePrompt'
 import { translate } from './i18n'
 import { useStatusMessage } from './workspace/useStatusMessage'
 import { useFilesWorkspace } from './files/useFilesWorkspace'
+import { useWorkspaceTasks } from './workspace/useWorkspaceTasks'
+import { useWorkspaceSettings } from './settings/useWorkspaceSettings'
 import { WorkspaceHeader } from './workspace/WorkspaceHeader'
 
 const inputEncoder = new TextEncoder()
@@ -102,15 +103,12 @@ export default function App() {
   const [agents, setAgents] = useState<HerdrAgentInfo[]>([])
   const [tmuxSessions, setTmuxSessions] = useState<TmuxSession[]>([])
   const [newTmuxName, setNewTmuxName] = useState('')
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [autoStart, setAutoStart] = useState(false)
-  const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null)
-  const [updateBusy, setUpdateBusy] = useState(false)
   const [theme, onThemeChange] = useTheme()
   const [language, onLanguageChange, needsLanguagePrompt] = useLanguage()
   const t = useCallback((key: Parameters<typeof translate>[1], ...args: string[]) => translate(language, key, ...args), [language])
   const latestT = useRef(t)
   latestT.current = t
+  const { settingsOpen, autoStart, updateCheck, updateBusy, openSettings, closeSettings, onAutoStart, onCheck, onInstall } = useWorkspaceSettings(t, setMessage)
   const [activeTab, setActiveTab] = useState<'terminal' | 'local' | 'files' | 'preview' | 'actions'>('terminal')
   const [panes, setPanes] = useState<{ id: number; channel: number }[]>([])
   const [splitDir, setSplitDir] = useState<'h' | 'v'>('h')
@@ -133,14 +131,11 @@ export default function App() {
   const [snippets, setSnippets] = useState<Snippet[]>([])
   const [snippetsOpen, setSnippetsOpen] = useState(false)
   const [snippetDraft, setSnippetDraft] = useState<Snippet | null>(null)
-  const [projects, setProjects] = useState<Project[]>([])
-  const [actionsByProject, setActionsByProject] = useState<Record<string, Action[]>>({})
-  const [projectDraft, setProjectDraft] = useState<Project | null>(null)
-  const [actionDraft, setActionDraft] = useState<Action | null>(null)
-  const [runResult, setRunResult] = useState<RunOutcome | null>(null)
-  const [runs, setRuns] = useState<Run[]>([])
-  const [actionBusy, setActionBusy] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<Action | null>(null)
+  const {
+    projects, actionsByProject, projectDraft, setProjectDraft, actionDraft, setActionDraft,
+    runResult, setRunResult, runs, actionBusy, confirmAction, setConfirmAction,
+    onProjectSave, onActionSave, onProjectDelete, onActionDelete, onRunAction, executeAction, resetTasks,
+  } = useWorkspaceTasks({ selected, selectedId, phase, activeTab, hostScope, setMessage, t })
   const [micListening, setMicListening] = useState(false)
   const recognitionRef = useRef<any | null>(null)
   const runtimePoll = useRef<number | null>(null)
@@ -636,14 +631,7 @@ export default function App() {
     setTunnels([])
     setPreviewUrl(null)
     setTunnelPanelOpen(false)
-    setProjects([])
-    setActionsByProject({})
-    setRuns([])
-    setRunResult(null)
-    setActionBusy(false)
-    setProjectDraft(null)
-    setActionDraft(null)
-    setConfirmAction(null)
+    resetTasks()
     lastHostRef.current = null
     setTmuxSessions([])
     setAgents([])
@@ -843,105 +831,6 @@ export default function App() {
     }
   }
 
-  // ---- workspace controls ----
-  useEffect(() => {
-    if (!isDesktop() || !selectedId || phase !== 'ready') return
-    let active = true
-    const isCurrent = hostScope.accepts(selectedId)
-    const applyRuns = (items: Run[]) => { if (active && isCurrent()) setRuns(items) }
-    void projectList(selectedId).then((items) => { if (active && isCurrent()) setProjects(items) }).catch(() => {})
-    void runReconcile(selectedId)
-      .then(() => active && isCurrent() ? runList(undefined, 50, selectedId) : null)
-      .then((items) => { if (items) applyRuns(items) })
-      .catch(() => {})
-    if (activeTab === 'actions') void runList(undefined, 50, selectedId).then(applyRuns).catch(() => {})
-    return () => { active = false }
-  }, [selectedId, activeTab, phase, hostScope])
-
-  const refreshActions = async (projectId: string, hostId = selectedIdRef.current) => {
-    if (!hostId) return
-    const isCurrent = hostScope.accepts(hostId)
-    try {
-      const actions = await actionList(projectId)
-      if (isCurrent()) setActionsByProject((map) => ({ ...map, [projectId]: actions }))
-    } catch { /* transient */ }
-  }
-
-  useEffect(() => {
-    for (const project of projects) {
-      if (project.host_id === selectedId) void refreshActions(project.id, project.host_id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projects, selectedId])
-
-  const onProjectSave = async () => {
-    if (!projectDraft || !selectedId) return
-    const hostId = selectedId
-    const isCurrent = hostScope.accepts(hostId)
-    try {
-      await projectSave(projectDraft)
-      if (!isCurrent()) return
-      const updated = await projectList(hostId)
-      if (!isCurrent()) return
-      setProjects(updated)
-      setProjectDraft(null)
-    } catch (error) {
-      if (isCurrent()) setMessage(t('projectSaveFailed', String(error)))
-    }
-  }
-
-  const onActionSave = async () => {
-    if (!actionDraft || !selectedId) return
-    const hostId = selectedId
-    const isCurrent = hostScope.accepts(hostId)
-    try {
-      const action = actionDraft.mode === 'Quick'
-        ? actionDraft
-        : { ...actionDraft, timeout_ms: null }
-      await actionSave(action)
-      if (!isCurrent()) return
-      await refreshActions(action.project_id, hostId)
-      if (isCurrent()) setActionDraft(null)
-    } catch (error) {
-      if (isCurrent()) setMessage(t('actionSaveFailed', String(error)))
-    }
-  }
-
-  const onRunAction = async (action: Action) => {
-    if (!selected) return
-    // The backend independently recomputes the level. Review and Always
-    // actions need the same explicit confirmation path as Dangerous actions.
-    if (action.confirmation === 'Always' || action.danger_level !== 'Safe') {
-      setConfirmAction(action)
-      return
-    }
-    void executeAction(action, false)
-  }
-
-  const executeAction = async (action: Action, confirmed: boolean) => {
-    if (!selected) return
-    const hostId = selected.id
-    const isCurrent = hostScope.accepts(hostId)
-    setActionBusy(true)
-    try {
-      const outcome = await runAction(hostId, action, confirmed)
-      if (!isCurrent()) return
-      setRunResult(outcome)
-      void runList(undefined, 50, hostId).then((items) => { if (isCurrent()) setRuns(items) }).catch(() => {})
-      const resultMessage = outcome.disposition === 'Completed'
-        ? (outcome.exit_code === 0
-          ? t('actionCompleted')
-          : t('actionFailedExitCode', String(outcome.exit_code ?? 'unknown')))
-        : outcome.disposition === 'BackgroundStarted'
-          ? t('backgroundTaskStarted')
-          : t('commandSentToTerminal')
-      setMessage(resultMessage + (outcome.output_bytes > 400 ? t('outputTruncatedSuffix') : ''))
-    } catch (error) {
-      if (isCurrent()) setMessage(t('actionFailed', String(error)))
-    } finally {
-      if (isCurrent()) setActionBusy(false)
-    }
-  }
 
   const onMicToggle = () => {
     if (micListening) {
@@ -1085,7 +974,7 @@ export default function App() {
           </div>
           <div className="sidebar-actions">
             <button className="settings" onClick={() => setSnippetsOpen(true)}><Icon name="zap" size={14} />{t('snippets')}</button>
-            <button className="settings" onClick={() => { setSettingsOpen(true); void autostartStatus().then(setAutoStart).catch(() => {}) }}><Icon name="gear" size={14} />{t('settings')}</button>
+            <button className="settings" onClick={openSettings}><Icon name="gear" size={14} />{t('settings')}</button>
           </div>
         </div>
       </aside>
@@ -1121,7 +1010,7 @@ export default function App() {
                       <span className="tunnel-remote">{project.remote_cwd}</span>
                       <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                         <button className="mini" onClick={() => setProjectDraft({ ...project })}>{t('edit')}</button>
-                        <button className="mini danger" onClick={() => void projectDelete(project.id).then(() => setProjects((items) => items.filter((p) => p.id !== project.id))).catch((e) => setMessage(t('deleteFailed', String(e))))}>{t('delete')}</button>
+                        <button className="mini danger" onClick={() => void onProjectDelete(project)}>{t('delete')}</button>
                         <button className="mini" onClick={() => setActionDraft({ id: crypto.randomUUID(), project_id: project.id, name: '', command: '', mode: 'Quick', cwd: project.remote_cwd, timeout_ms: 60000, danger_level: 'Safe', confirmation: 'OnDangerous', env: {} })}>{t('addAction')}</button>
                       </span>
                     </div>
@@ -1132,7 +1021,7 @@ export default function App() {
                         <span className="tunnel-conns">{action.mode}</span>
                         <button className={'mini' + (action.danger_level === 'Dangerous' ? ' danger' : '')} disabled={actionBusy} onClick={() => void onRunAction(action)}>{actionBusy ? <Icon name="power" size={10} /> : <Icon name="play" size={10} />}{actionBusy ? t('runActionInProgress') : t('runAction')}</button>
                         <button className="mini" onClick={() => setActionDraft({ ...action })}>{t('edit')}</button>
-                        <button className="mini danger" onClick={() => void actionDelete(action.id).then(() => refreshActions(project.id)).catch((e) => setMessage(t('deleteFailed', String(e))))}><Icon name="trash" size={10} />{t('delete')}</button>
+                        <button className="mini danger" onClick={() => void onActionDelete(project, action)}><Icon name="trash" size={10} />{t('delete')}</button>
                       </div>
                     ))}
                   </div>
@@ -1479,10 +1368,10 @@ export default function App() {
       {settingsOpen && (
         <SettingsPanel
           autoStart={autoStart} updateCheck={updateCheck} updateBusy={updateBusy} version={__APP_VERSION__} theme={theme} onThemeChange={onThemeChange} language={language} onLanguageChange={onLanguageChange}
-          onClose={() => setSettingsOpen(false)}
-          onAutoStart={(enabled) => { setAutoStart(enabled); void setAutostart(enabled).then(setAutoStart).catch((error) => setMessage(t('autostartFailed', String(error)))) }}
-          onCheck={() => { setUpdateBusy(true); void checkForUpdates().then(setUpdateCheck).catch((error) => setUpdateCheck({ status: 'error', error: String(error) })).finally(() => setUpdateBusy(false)) }}
-          onInstall={() => { setUpdateBusy(true); void installUpdate().then((result) => { if (result.ok) { setUpdateCheck({ status: 'up-to-date' }); setMessage(t('updateInstalled')) } else { setUpdateCheck({ status: 'error', error: result.error === 'desktop-only' ? t('updateDesktopOnly') : (result.error ?? t('installFailed')) }) } }).finally(() => setUpdateBusy(false)) }}
+          onClose={closeSettings}
+          onAutoStart={onAutoStart}
+          onCheck={onCheck}
+          onInstall={onInstall}
         />
       )}
 
