@@ -15,9 +15,19 @@ kodework-agent.exe --port 43127 --token-file C:\Users\user\.config\kodework\agen
 ## 协议与边界
 
 - 每个 TCP 连接只处理一个 JSON 请求。
-- 首行是 token，第二行是请求；协议读取 10 秒超时。
-- 单行请求最大 1 MiB，单次输出最大 256 KiB；执行超时限制为 1–3600 秒。
+- 首行是 token，第二行是请求；协议读取与写入均有 10 秒超时。
+- 单行请求最大 1 MiB，stdout、stderr 分别最多保留 256 KiB；执行超时限制为 1–3600 秒。查询操作最多 10 秒。
 - 同时最多 32 个连接；超出连接直接关闭。
-- 支持 `status`、`exec`、`tmux_sessions` 请求。
+- 支持 `status`、`exec`、`tmux_sessions`、`slurm_jobs` 请求。
 - agent 不负责 SSH 身份认证、Tailscale 登录或公网访问控制；这些由 Kodework 主程序和 SSH 隧道负责。
 
+
+## 版本与只读 HPC 查询
+
+旧版请求仍可省略版本号。新客户端可发送 `{"protocol_version":1,"cmd":"status"}`，读取响应的 `protocol_version` 和 `supported_requests`。不支持的协议版本在执行命令前拒绝。
+
+`{"protocol_version":1,"cmd":"slurm_jobs"}` 仅调用固定参数的 `squeue --me --local --noheader --format=%i|%T|%M`（作业 ID、状态和运行时长）。它不接收任意参数，不提交、取消或改变作业，不绕过调度器权限。返回文本保留在有界 stdout 中；缺少 squeue、超时、非零退出或截断均不是成功的完整作业列表。需要远端站点有适用的 Slurm 版本与配置；[官方 squeue 文档](https://slurm.schedmd.com/squeue.html)。
+
+`supported_requests` 表示协议认识的请求，而不是已探测到远端安装了 Slurm 或 tmux。此接口是可选 Agent 的协议原型，并非已发布的桌面 HPC UI 或真实集群验收。请遵守站点政策，避免高频轮询调度器。
+
+子进程不继承 `KODEWORK_AGENT_TOKEN`。超时和 drop 会尝试终止直接子进程，不承诺清理任意派生进程树；持久化作业仍应由远程调度器或会话系统管理。

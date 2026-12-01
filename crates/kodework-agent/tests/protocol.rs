@@ -81,6 +81,18 @@ fn status_and_exec_round_trip() {
     let status = request(&addr, token, r#"{"cmd":"status"}"#);
     assert!(status.contains("\"ok\":true"), "got: {status}");
     assert!(status.contains("\"version\""), "got: {status}");
+    let versioned: serde_json::Value = serde_json::from_str(&request(
+        &addr,
+        token,
+        r#"{"protocol_version":1,"cmd":"status"}"#,
+    ))
+    .unwrap_or_else(|error| unreachable!("status JSON: {error}"));
+    assert_eq!(versioned["protocol_version"], 1);
+    assert!(versioned["supported_requests"]
+        .as_array()
+        .is_some_and(|items| items.iter().any(|item| item == "slurm_jobs")));
+    let future = request(&addr, token, r#"{"protocol_version":99,"cmd":"status"}"#);
+    assert!(future.contains("unsupported protocol version"), "got: {future}");
 
     let exec_command = if cfg!(windows) {
         "echo agent-ok"
@@ -101,6 +113,7 @@ fn status_and_exec_round_trip() {
     assert!(rejected.contains("\"ok\":false"), "got: {rejected}");
 
     let _ = child.kill();
+    let _ = child.wait();
     let _ = std::fs::remove_file(token_path);
 }
 
@@ -120,6 +133,7 @@ fn exec_timeout_is_bounded() {
     );
     assert!(exec.contains("timed out"), "got: {exec}");
     let _ = child.kill();
+    let _ = child.wait();
     let _ = std::fs::remove_file(token_path);
 }
 
@@ -127,6 +141,7 @@ fn exec_timeout_is_bounded() {
 fn missing_token_is_rejected_before_binding() {
     let output = Command::new(agent_binary())
         .args(["--port", "0"])
+        .env_remove("KODEWORK_AGENT_TOKEN")
         .output()
         .unwrap_or_else(|error| unreachable!("spawn agent: {error}"));
     assert_eq!(output.status.code(), Some(2));
