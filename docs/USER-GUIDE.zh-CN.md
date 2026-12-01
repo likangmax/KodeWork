@@ -178,6 +178,8 @@ Windows 已经安装并登录 Tailscale 时，选择 **系统服务**。KodeWork
 
 ## 8. 让远程任务持续运行
 
+AI 编程会话、科研集群与调度器相关的任务恢复，见[远程工作流](REMOTE-WORKFLOWS.zh-CN.md)。
+
 需要跨 Windows 睡眠、断网、软件退出继续运行的任务，应放在远程 Herdr 或 tmux 内。托盘、自启和自动重连不等于 Windows 本地进程永不退出。
 
 通用 tmux 回退方式：

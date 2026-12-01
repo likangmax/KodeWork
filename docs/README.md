@@ -37,6 +37,7 @@ A version field in `main` or a successful compile is not a substitute for publis
 
 - [English user guide](USER-GUIDE.md) — installation, Linux preparation, connection modes, daily workflows, verification, and troubleshooting.
 - [中文使用指南](USER-GUIDE.zh-CN.md) — 安装、Linux 准备、连接方式、日常使用、验收与排障。
+- [AI coding and research workflows](REMOTE-WORKFLOWS.md) / [AI 编程与科研工作流](REMOTE-WORKFLOWS.zh-CN.md) — persistent sessions, HPC boundaries and recovery.
 - [Troubleshooting](TROUBLESHOOTING.md) — connection, authentication, terminal, transfer, and installation problems.
 - [Support policy](../SUPPORT.md) — where to ask questions, what is supported, and what information is safe to share.
 - [Third-party notices](THIRD-PARTY-NOTICES.md) — bundled components and licenses.
@@ -44,6 +45,7 @@ A version field in `main` or a successful compile is not a substitute for publis
 ## Engineering references
 
 - [Project status](STATUS.md) — what is implemented, usable, verified, released, and still limited.
+- [Verification report](VERIFICATION.md) — historical audit evidence, current verification boundaries, and remaining gaps.
 - [Release matrix](RELEASE-MATRIX.md) — packaging, signing, installation, and platform evidence requirements.
 - [Windows test matrix](TEST-MATRIX-WINDOWS.md) — automated/native evidence and explicit gaps.
 - [Architecture](ARCHITECTURE.md) — runtime boundaries, data planes, security invariants, and performance rules.
@@ -53,6 +55,7 @@ A version field in `main` or a successful compile is not a substitute for publis
 
 ## Contribution and maintenance
 
+- [Maintainer playbook](MAINTAINER-PLAYBOOK.md) — release readiness, repeatable performance checks and platform gates.
 - [Contributing](../CONTRIBUTING.md) — setup, workflow, supply-chain rules, verification, and PR expectations.
 - [Security policy](../SECURITY.md) — supported versions, private vulnerability reporting, and security-sensitive contribution rules.
 - [Code of conduct](../CODE_OF_CONDUCT.md) — participation and enforcement expectations.
