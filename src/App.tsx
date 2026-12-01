@@ -462,8 +462,9 @@ export default function App() {
   }
 
   const runConnect = async (host: Host, passwordValue?: string) => {
-    const seq = ++connectSeq.current
     const isCurrent = hostScope.accepts(host.id)
+    if (!isCurrent()) return
+    const seq = ++connectSeq.current
     // A previous fire-and-forget disconnect from A -> B must settle before
     // we dispatch a new transport for A after a rapid A -> B -> A switch.
     try {
@@ -559,7 +560,7 @@ export default function App() {
       return
     }
     if (isDesktop()) {
-      const editingActiveHost = selectedId === draft.id && (phase === 'ready' || phase === 'connecting')
+      const editingActiveHost = selectedId === draft.id && (phase === 'ready' || phase === 'connecting' || disconnectGate.isConnecting(draft.id))
       const previousHost = selected
       const previousPhase = phase
       if (editingActiveHost) {
@@ -677,7 +678,10 @@ export default function App() {
    *  owner. A failure is surfaced instead of swallowed: the user has to know
    *  the old workstation may still hold an authenticated session. */
   const disconnectLiveHost = (host: Host | null, currentPhase: ConnectPhase) => {
-    if (!host || !isDesktop() || (currentPhase !== 'ready' && currentPhase !== 'connecting')) return
+    if (!host || !isDesktop()) return
+    // React may not have committed the connecting phase yet. The native
+    // request is already dispatched as soon as the gate tracks it.
+    if (currentPhase !== 'ready' && currentPhase !== 'connecting' && !disconnectGate.isConnecting(host.id)) return
     // Register the outgoing operation synchronously before the new host is
     // selected, even though native disconnection is asynchronous.
     void disconnectGate.enqueueAfterConnect(host.id, () => disconnectHost(host.id)).catch((error) => {
@@ -705,15 +709,15 @@ export default function App() {
     recognitionRef.current = null
     setMicListening(false)
     const isCurrent = hostScope.accepts(selected.id)
-    connectSeq.current += 1
+    const seq = ++connectSeq.current
     filesSeq.current += 1
     try {
       await disconnectGate.enqueueAfterConnect(selected.id, () => disconnectHost(selected.id))
     } catch (error) {
-      if (isCurrent()) setMessage(t('disconnectFailed', selected.label, String(error)))
+      if (isCurrent() && seq === connectSeq.current) setMessage(t('disconnectFailed', selected.label, String(error)))
       return
     }
-    if (!isCurrent()) return
+    if (!isCurrent() || seq !== connectSeq.current) return
     setHostKeyRequest(null)
     dismissKeyboardInteractive()
     setBridgeInfo(null)
@@ -1424,12 +1428,16 @@ export default function App() {
             const passwordValue = passwordInputRef.current?.value ?? ''
             if (passwordInputRef.current) passwordInputRef.current.value = ''
             if (rememberPassword) {
+              const isCurrent = hostScope.accepts(selected.id)
+              const seq = connectSeq.current
               void saveHostPassword(selected, passwordValue)
                 .then((storedHost) => {
                   setHosts((items) => items.map((item) => item.id === storedHost.id ? storedHost : item))
-                  return runConnect(storedHost)
+                  if (isCurrent() && seq === connectSeq.current) return runConnect(storedHost)
                 })
-                .catch((error) => setMessage(t('saveCredentialFailed', String(error))))
+                .catch((error) => {
+                  if (isCurrent() && seq === connectSeq.current) setMessage(t('saveCredentialFailed', String(error)))
+                })
             } else {
               void runConnect(selected, passwordValue)
             }

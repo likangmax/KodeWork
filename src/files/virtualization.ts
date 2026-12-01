@@ -20,9 +20,11 @@ export const calculateVirtualWindow = (
   const maxScrollTop = Math.max(0, totalHeight - safeViewport)
   const boundedScrollTop = Math.min(Math.max(0, scrollTop), maxScrollTop)
   const firstVisible = Math.min(itemCount - 1, Math.floor(boundedScrollTop / rowHeight))
-  const visibleCount = Math.max(1, Math.ceil(safeViewport / rowHeight))
+  // Use the viewport's actual bottom edge, not just its height: at a
+  // fractional-row scroll offset, another partially visible row is needed.
+  const lastExclusive = Math.max(firstVisible + 1, Math.ceil((boundedScrollTop + safeViewport) / rowHeight))
   const start = Math.max(0, firstVisible - Math.max(0, overscan))
-  const end = Math.min(itemCount, firstVisible + visibleCount + Math.max(0, overscan))
+  const end = Math.min(itemCount, lastExclusive + Math.max(0, overscan))
   return {
     start,
     end,
