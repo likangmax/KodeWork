@@ -94,8 +94,9 @@ foreach ($key in @('windows-x86_64-msi', 'windows-x86_64')) {
   if ([string]::IsNullOrWhiteSpace($parsed.platforms.$key.signature)) {
     throw "Generated latest.json has no signature under '$key'."
   }
-  if ($parsed.platforms.$key.url -ne $parsed.platforms.'windows-x86_64'.url) {
-    throw "Generated latest.json points '$key' at a different artifact."
+  if ($parsed.platforms.$key.url -cne $parsed.platforms.'windows-x86_64'.url -or
+      $parsed.platforms.$key.signature -cne $parsed.platforms.'windows-x86_64'.signature) {
+    throw "Generated latest.json gives '$key' a different artifact URL or signature."
   }
 }
 if ($parsed.version -ne $Version) { throw 'Generated latest.json failed validation.' }

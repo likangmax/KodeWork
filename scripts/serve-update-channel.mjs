@@ -12,8 +12,9 @@
 //                                             [--pfx <file.pfx>] [--pfx-passphrase <secret>]
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createChannelHandler } from './update-channel-handler.mjs';
 
 const args = process.argv.slice(2);
 function option(name, fallback) {
@@ -22,7 +23,7 @@ function option(name, fallback) {
 }
 
 const root = resolve(option('--root', 'release-channel'));
-const port = Number.parseInt(option('--port', '8787'), 10);
+const port = Number(option('--port', '8787'));
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error(`invalid --port: ${option('--port', '')}`);
   process.exit(2);
@@ -34,7 +35,7 @@ if (pfxPath) {
   try {
     tls = {
       pfx: readFileSync(resolve(pfxPath)),
-      passphrase: option('--pfx-passphrase', ''),
+      passphrase: option('--pfx-passphrase', process.env.KODEWORK_UPDATE_TLS_PASSPHRASE ?? ''),
     };
   } catch (error) {
     console.error(`cannot read --pfx ${pfxPath}: ${error.message}`);
@@ -42,53 +43,14 @@ if (pfxPath) {
   }
 }
 
-const TYPES = {
-  '.json': 'application/json',
-  '.msi': 'application/octet-stream',
-  '.sig': 'text/plain; charset=utf-8',
-};
-
-const server = (tls ? createHttpsServer(tls, handler) : createHttpServer(handler));
-
-function handler(request, response) {
-  const requested = decodeURIComponent((request.url ?? '/').split('?')[0]);
-  // Contain every request inside the channel root: `normalize` collapses `..`
-  // before it can escape, and the prefix check catches what is left.
-  const candidate = resolve(join(root, normalize(requested)));
-  if (candidate !== root && !candidate.startsWith(root + sep)) {
-    response.writeHead(403).end('forbidden');
-    return;
-  }
-  let target = candidate;
-  try {
-    if (statSync(target).isDirectory()) target = join(target, 'index.html');
-  } catch {
-    response.writeHead(404).end('not found');
-    return;
-  }
-  let size;
-  try {
-    const stats = statSync(target);
-    if (!stats.isFile()) throw new Error('not a file');
-    size = stats.size;
-  } catch {
-    response.writeHead(404).end('not found');
-    return;
-  }
-  response.writeHead(200, {
-    'content-type': TYPES[extname(target).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': size,
-    'cache-control': 'no-store',
-  });
-  // A client that disconnects mid-download would otherwise raise EPIPE on the
-  // response, and an unhandled 'error' event takes the whole server down: the
-  // next request then fails to connect instead of reporting anything useful.
-  const stream = createReadStream(target);
-  stream.on('error', () => response.destroy());
-  response.on('error', () => stream.destroy());
-  response.on('close', () => stream.destroy());
-  stream.pipe(response);
+let handler;
+try {
+  handler = createChannelHandler(root);
+} catch {
+  console.error('Update channel root must be an existing directory.');
+  process.exit(2);
 }
+const server = tls ? createHttpsServer(tls, handler) : createHttpServer(handler);
 
 server.on('clientError', (_error, socket) => {
   if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
