@@ -35,7 +35,7 @@ pub struct AppState {
     /// Optional managed userspace Tailscale lifecycle. System-daemon mode is
     /// observed through the same controller but never modified.
     pub(crate) tailscale: Arc<kodework_tailscale::runtime::TailscaleRuntime>,
-    /// Local ConPTY sessions (PowerShell, CMD and WSL), deliberately separate
+    /// Local native PTY sessions, deliberately separate
     /// from remote SSH lifecycle and reconnect state.
     pub(crate) local_terminals: kodework_local_pty::LocalTerminalManager,
     /// Host ids currently owned by the native reconnect supervisor.

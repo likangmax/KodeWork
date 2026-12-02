@@ -11,13 +11,14 @@ export type SessionEvent =
   | { Disconnected: { description: string } }
   | { Error: { description: string } }
 
-export type LocalTerminalKind = 'power_shell' | 'command_prompt' | 'wsl'
+export type LocalTerminalKind = 'power_shell' | 'command_prompt' | 'wsl' | 'posix_shell'
 export type LocalTerminalDescriptor = { id: number; kind: LocalTerminalKind; label: string }
 export type LocalTerminalCapabilities = {
   powershell: boolean
   command_prompt: boolean
   wsl: boolean
   wsl_distributions: string[]
+  posix_shell: boolean
 }
 export type LocalTerminalEvent =
   | { kind: 'data'; bytes: number[] }
