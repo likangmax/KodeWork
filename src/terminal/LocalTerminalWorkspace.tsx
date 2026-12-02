@@ -13,6 +13,7 @@ const kindLabel: Record<LocalTerminalKind, string> = {
   power_shell: 'PowerShell',
   command_prompt: 'CMD',
   wsl: 'WSL',
+  posix_shell: 'POSIX sh',
 }
 
 export const LocalTerminalWorkspace = memo(function LocalTerminalWorkspace({ language, visible, onStatus }: Props) {
@@ -82,15 +83,18 @@ export const LocalTerminalWorkspace = memo(function LocalTerminalWorkspace({ lan
   useEffect(() => () => { closeOpenTerminals() }, [])
 
   const available = useMemo(() => capabilities ?? {
-    powershell: false, command_prompt: false, wsl: false, wsl_distributions: [],
+    powershell: false, command_prompt: false, wsl: false, wsl_distributions: [], posix_shell: false,
   }, [capabilities])
 
   return <section className="terminal-card local-terminal-card" style={{ display: visible ? undefined : 'none' }}>
     <div className="terminal-head local-terminal-head">
       <span><i className="dot online" /> {t('localTerminal')}</span>
       <span className="terminal-tools local-terminal-tools">
+        {available.posix_shell && <button className="mini" disabled={opening !== null} onClick={() => void openTerminal('posix_shell')} title={t('posixShell')}><Icon name="plus" size={11} />sh</button>}
+        {!available.posix_shell && <>
         <button className="mini" disabled={!available.powershell || opening !== null} onClick={() => void openTerminal('power_shell')} title={t('powershell')}><Icon name="plus" size={11} />PowerShell</button>
         <button className="mini" disabled={!available.command_prompt || opening !== null} onClick={() => void openTerminal('command_prompt')} title={t('commandPrompt')}><Icon name="plus" size={11} />CMD</button>
+        </>}
         {available.wsl && <>
           <select aria-label={t('wslDistribution')} value={wslDistribution} onChange={(event) => setWslDistribution(event.target.value)} disabled={opening !== null}>
             <option value="">{t('chooseWsl')}</option>

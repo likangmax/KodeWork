@@ -33,6 +33,8 @@ The portable Rust checks are groundwork, not a desktop beta. Native macOS work s
 
 ### Native adapters
 
+An experimental first local-terminal adapter is exposed only when the native host has a POSIX `/bin/sh`. The portable CI suite exercises shell input/output, resize, real exit status and close on Unix runners. This is an adapter-level gate, not evidence of a native desktop build, installer, signing or GUI acceptance.
+
 - provide an OS-backed credential-store implementation appropriate for macOS;
 - implement or adopt a Unix PTY path behind the existing local-terminal boundary;
 - audit filesystem, shell, clipboard, process-launch, tray/menu, and path assumptions that currently depend on Windows behavior;

@@ -22,6 +22,7 @@ pub enum LocalTerminalKind {
     PowerShell,
     CommandPrompt,
     Wsl,
+    PosixShell,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -48,6 +49,7 @@ pub struct LocalTerminalCapabilities {
     pub command_prompt: bool,
     pub wsl: bool,
     pub wsl_distributions: Vec<String>,
+    pub posix_shell: bool,
 }
 
 #[derive(Debug, Error)]
@@ -98,9 +100,11 @@ impl LocalTerminalManager {
     }
 
     pub fn capabilities() -> LocalTerminalCapabilities {
-        let powershell = command_exists("pwsh.exe") || command_exists("powershell.exe");
-        let command_prompt = command_exists("cmd.exe");
-        let distributions = if command_exists("wsl.exe") {
+        let powershell =
+            cfg!(windows) && (command_exists("pwsh.exe") || command_exists("powershell.exe"));
+        let command_prompt = cfg!(windows) && command_exists("cmd.exe");
+        let wsl_available = cfg!(windows) && command_exists("wsl.exe");
+        let distributions = if wsl_available {
             list_wsl_distributions()
         } else {
             Vec::new()
@@ -108,8 +112,9 @@ impl LocalTerminalManager {
         LocalTerminalCapabilities {
             powershell,
             command_prompt,
-            wsl: !distributions.is_empty() || command_exists("wsl.exe"),
+            wsl: wsl_available,
             wsl_distributions: distributions,
+            posix_shell: cfg!(unix) && Path::new("/bin/sh").is_file(),
         }
     }
 
@@ -160,6 +165,10 @@ impl LocalTerminalManager {
             .map_err(|e| LocalPtyError::Pty(e.to_string()))?;
         let mut command = CommandBuilder::new(program);
         command.args(args);
+        if no_profile && kind == LocalTerminalKind::PosixShell {
+            // The native smoke test must not depend on an inherited startup file.
+            command.env("ENV", "");
+        }
         let child = pty
             .slave
             .spawn_command(command)
@@ -332,6 +341,18 @@ fn spawn_reader(
                         },
                     ),
                     Err(error) => {
+                        if error.kind() == std::io::ErrorKind::Interrupted {
+                            continue;
+                        }
+                        // On Unix, closing the slave PTY can surface as a read
+                        // error rather than EOF. Only report a known exit when
+                        // the actual child status is available; otherwise keep
+                        // the original I/O diagnostic.
+                        #[cfg(unix)]
+                        if let Some(code) = child_exit_code(&session) {
+                            emit(&session, LocalTerminalEvent::Exited { code: Some(code) });
+                            break;
+                        }
                         emit(
                             &session,
                             LocalTerminalEvent::Error {
@@ -395,7 +416,22 @@ fn command_plan_with_options(
     distribution: Option<&str>,
     no_profile: bool,
 ) -> Result<(OsString, Vec<OsString>, String), LocalPtyError> {
+    if !cfg!(windows) && !matches!(kind, LocalTerminalKind::PosixShell) {
+        return Err(LocalPtyError::Pty(
+            "Windows local terminal requested on a non-Windows platform".into(),
+        ));
+    }
     match kind {
+        LocalTerminalKind::PosixShell => {
+            if !cfg!(unix) || !Path::new("/bin/sh").is_file() {
+                return Err(LocalPtyError::Pty(
+                    "POSIX shell is unavailable on this platform".into(),
+                ));
+            }
+            // A fixed, system-provided interactive shell is a narrow first
+            // native adapter, not arbitrary executable selection.
+            Ok(("/bin/sh".into(), vec!["-i".into()], "POSIX sh".into()))
+        }
         LocalTerminalKind::PowerShell => {
             // Windows PowerShell is part of the OS and is the most reliable
             // ConPTY target. Developer-tool runtimes can inject a private
