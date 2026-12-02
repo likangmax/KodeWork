@@ -214,7 +214,7 @@ pub fn run() -> Result<(), AppError> {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-            commands::wake_connection_supervisor(app);
+            commands::connection::wake_connection_supervisor(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -224,7 +224,7 @@ pub fn run() -> Result<(), AppError> {
         ))
         .setup(|app| {
             setup_tray(app)?;
-            commands::start_connection_supervisor(app.handle().clone());
+            commands::connection::start_connection_supervisor(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -233,80 +233,80 @@ pub fn run() -> Result<(), AppError> {
                 api.prevent_close();
                 let _ = window.hide();
             } else if matches!(event, tauri::WindowEvent::Focused(true)) {
-                commands::wake_connection_supervisor(window.app_handle());
+                commands::connection::wake_connection_supervisor(window.app_handle());
             }
         })
         .manage(state)
         .invoke_handler(tauri::generate_handler![
-            commands::list_hosts,
-            commands::save_host,
-            commands::save_host_password,
-            commands::delete_host,
-            commands::connect_host,
-            commands::prepare_host_network,
-            commands::disconnect_host,
-            commands::session_state,
-            commands::session_runtime_subscribe,
-            commands::open_pane,
-            commands::close_pane,
-            commands::send_input,
-            commands::resize_pty,
-            commands::pending_host_key_requests,
-            commands::answer_host_key,
-            commands::pending_keyboard_interactive_requests,
-            commands::answer_keyboard_interactive,
-            commands::session_subscribe,
-            commands::set_autostart,
-            commands::autostart_status,
-            commands::tmux_list,
-            commands::tmux_new,
-            commands::tmux_kill,
-            commands::herdr_detect,
-            commands::herdr_agents,
-            commands::herdr_attach,
-            commands::sftp_list,
-            commands::sftp_upload,
-            commands::clipboard_paste,
-            commands::clipboard_copy_text,
-            commands::sftp_download,
-            commands::sftp_pause,
-            commands::sftp_resume,
-            commands::sftp_cancel,
-            commands::sftp_subscribe,
-            commands::sftp_dropped_events,
-            commands::tunnel_open,
-            commands::tunnel_close,
-            commands::tunnel_list,
-            commands::herdr_bridge,
-            commands::herdr_bridge_stop_by_id,
-            commands::snippet_list,
-            commands::snippet_save,
-            commands::snippet_delete,
-            commands::yazi_available,
-            commands::yazi_attach,
-            commands::project_list,
-            commands::project_save,
-            commands::project_delete,
-            commands::action_list,
-            commands::action_save,
-            commands::action_delete,
-            commands::run_action,
-            commands::run_list,
-            commands::run_reconcile,
-            commands::tailscale_status,
-            commands::tailscale_runtime_info,
-            commands::save_tailscale_auth_key,
-            commands::local_terminal_capabilities,
-            commands::local_terminal_open,
-            commands::local_terminal_subscribe,
-            commands::local_terminal_write,
-            commands::local_terminal_resize,
-            commands::local_terminal_close,
+            commands::connection::list_hosts,
+            commands::connection::save_host,
+            commands::connection::save_host_password,
+            commands::connection::delete_host,
+            commands::connection::connect_host,
+            commands::connection::prepare_host_network,
+            commands::connection::disconnect_host,
+            commands::connection::session_state,
+            commands::connection::session_runtime_subscribe,
+            commands::terminal::open_pane,
+            commands::terminal::close_pane,
+            commands::terminal::send_input,
+            commands::terminal::resize_pty,
+            commands::connection::pending_host_key_requests,
+            commands::connection::answer_host_key,
+            commands::connection::pending_keyboard_interactive_requests,
+            commands::connection::answer_keyboard_interactive,
+            commands::terminal::session_subscribe,
+            commands::settings::set_autostart,
+            commands::settings::autostart_status,
+            commands::runtime::tmux_list,
+            commands::runtime::tmux_new,
+            commands::runtime::tmux_kill,
+            commands::runtime::herdr_detect,
+            commands::runtime::herdr_agents,
+            commands::runtime::herdr_attach,
+            commands::files::sftp_list,
+            commands::files::sftp_upload,
+            commands::files::clipboard_paste,
+            commands::files::clipboard_copy_text,
+            commands::files::sftp_download,
+            commands::files::sftp_pause,
+            commands::files::sftp_resume,
+            commands::files::sftp_cancel,
+            commands::files::sftp_subscribe,
+            commands::files::sftp_dropped_events,
+            commands::tunnel::tunnel_open,
+            commands::tunnel::tunnel_close,
+            commands::tunnel::tunnel_list,
+            commands::runtime::herdr_bridge,
+            commands::runtime::herdr_bridge_stop_by_id,
+            commands::workspace::snippet_list,
+            commands::workspace::snippet_save,
+            commands::workspace::snippet_delete,
+            commands::runtime::yazi_available,
+            commands::runtime::yazi_attach,
+            commands::workspace::project_list,
+            commands::workspace::project_save,
+            commands::workspace::project_delete,
+            commands::workspace::action_list,
+            commands::workspace::action_save,
+            commands::workspace::action_delete,
+            commands::workspace::run_action,
+            commands::workspace::run_list,
+            commands::workspace::run_reconcile,
+            commands::connection::tailscale_status,
+            commands::connection::tailscale_runtime_info,
+            commands::connection::save_tailscale_auth_key,
+            commands::local_terminal::local_terminal_capabilities,
+            commands::local_terminal::local_terminal_open,
+            commands::local_terminal::local_terminal_subscribe,
+            commands::local_terminal::local_terminal_write,
+            commands::local_terminal::local_terminal_resize,
+            commands::local_terminal::local_terminal_close,
         ])
         .build(tauri::generate_context!())?
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Resumed) {
-                commands::wake_connection_supervisor(app);
+                commands::connection::wake_connection_supervisor(app);
             }
             if matches!(event, tauri::RunEvent::Exit) {
                 if let Some(state) = app.try_state::<AppState>() {
@@ -339,7 +339,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
-                crate::commands::wake_connection_supervisor(app);
+                crate::commands::connection::wake_connection_supervisor(app);
             }
             "quit" => {
                 // Explicit quit: stop locally owned userspace Tailscale before
