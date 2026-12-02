@@ -50,10 +50,17 @@ export function useWorkspaceTasks({ selected, selectedId, phase, activeTab, host
   }, [hostScope, selectedId])
 
   useEffect(() => {
+    if (!selectedId) return
+    let active = true
+    const isCurrent = hostScope.accepts(selectedId)
     for (const project of projects) {
-      if (project.host_id === selectedId) void refreshActions(project.id, project.host_id)
+      if (project.host_id !== selectedId) continue
+      void actionList(project.id)
+        .then((actions) => { if (active && isCurrent()) setActionsByProject((map) => ({ ...map, [project.id]: actions })) })
+        .catch(() => { /* transient */ })
     }
-  }, [projects, selectedId, refreshActions])
+    return () => { active = false }
+  }, [projects, selectedId, hostScope])
 
   const onProjectSave = async () => {
     if (!projectDraft || !selectedId) return
