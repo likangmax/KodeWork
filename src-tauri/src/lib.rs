@@ -20,6 +20,7 @@ use thiserror::Error;
 mod commands;
 mod host_keys;
 mod secrets;
+mod services;
 
 pub struct AppState {
     pub(crate) database: Arc<Mutex<Database>>,
@@ -214,7 +215,7 @@ pub fn run() -> Result<(), AppError> {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-            commands::connection::wake_connection_supervisor(app);
+            services::connection_supervisor::wake_connection_supervisor(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -224,7 +225,7 @@ pub fn run() -> Result<(), AppError> {
         ))
         .setup(|app| {
             setup_tray(app)?;
-            commands::connection::start_connection_supervisor(app.handle().clone());
+            services::connection_supervisor::start_connection_supervisor(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -233,17 +234,17 @@ pub fn run() -> Result<(), AppError> {
                 api.prevent_close();
                 let _ = window.hide();
             } else if matches!(event, tauri::WindowEvent::Focused(true)) {
-                commands::connection::wake_connection_supervisor(window.app_handle());
+                services::connection_supervisor::wake_connection_supervisor(window.app_handle());
             }
         })
         .manage(state)
         .invoke_handler(tauri::generate_handler![
-            commands::connection::list_hosts,
-            commands::connection::save_host,
-            commands::connection::save_host_password,
-            commands::connection::delete_host,
+            commands::host::list_hosts,
+            commands::host::save_host,
+            commands::host::save_host_password,
+            commands::host::delete_host,
             commands::connection::connect_host,
-            commands::connection::prepare_host_network,
+            commands::network::prepare_host_network,
             commands::connection::disconnect_host,
             commands::connection::session_state,
             commands::connection::session_runtime_subscribe,
@@ -251,10 +252,10 @@ pub fn run() -> Result<(), AppError> {
             commands::terminal::close_pane,
             commands::terminal::send_input,
             commands::terminal::resize_pty,
-            commands::connection::pending_host_key_requests,
-            commands::connection::answer_host_key,
-            commands::connection::pending_keyboard_interactive_requests,
-            commands::connection::answer_keyboard_interactive,
+            commands::auth::pending_host_key_requests,
+            commands::auth::answer_host_key,
+            commands::auth::pending_keyboard_interactive_requests,
+            commands::auth::answer_keyboard_interactive,
             commands::terminal::session_subscribe,
             commands::settings::set_autostart,
             commands::settings::autostart_status,
@@ -293,9 +294,9 @@ pub fn run() -> Result<(), AppError> {
             commands::workspace::run_action,
             commands::workspace::run_list,
             commands::workspace::run_reconcile,
-            commands::connection::tailscale_status,
-            commands::connection::tailscale_runtime_info,
-            commands::connection::save_tailscale_auth_key,
+            commands::network::tailscale_status,
+            commands::network::tailscale_runtime_info,
+            commands::network::save_tailscale_auth_key,
             commands::local_terminal::local_terminal_capabilities,
             commands::local_terminal::local_terminal_open,
             commands::local_terminal::local_terminal_subscribe,
@@ -306,7 +307,7 @@ pub fn run() -> Result<(), AppError> {
         .build(tauri::generate_context!())?
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Resumed) {
-                commands::connection::wake_connection_supervisor(app);
+                services::connection_supervisor::wake_connection_supervisor(app);
             }
             if matches!(event, tauri::RunEvent::Exit) {
                 if let Some(state) = app.try_state::<AppState>() {
@@ -339,7 +340,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
-                crate::commands::connection::wake_connection_supervisor(app);
+                crate::services::connection_supervisor::wake_connection_supervisor(app);
             }
             "quit" => {
                 // Explicit quit: stop locally owned userspace Tailscale before
